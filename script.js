@@ -64,10 +64,16 @@ const scoresRef = ref(db, "leaderboard");
         playTone(90, 0.6, 'sawtooth', 0.14);
         setTimeout(() => playTone(140, 0.7, 'sawtooth', 0.1), 250);
     };
+    const sfxShield = () => {
+        playTone(440, 0.1, 'sine', 0.14);
+        setTimeout(() => playTone(880, 0.2, 'sine', 0.14), 80);
+    };
 
     // --- CONFIG & PERSISTENCE ---
     const LOCK_DURATION = 5 * 60 * 1000; // 5 Minutes
     const PB_KEY = 'ksp_personal_best';
+    const DAILY_DATE_KEY = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+
     const checkLock = () => {
         const lockTime = localStorage.getItem('ksp_lockout_end');
         const lockMode = localStorage.getItem('ksp_lockout_mode') || 'advanced';
@@ -77,6 +83,7 @@ const scoresRef = ref(db, "leaderboard");
     let earthDetached = false;
     let grade = 1,
         streak = 0,
+        shields = 0,
         currentAns = 0,
         totalStrikes = 0,
         timeLeft = 0,
@@ -84,7 +91,10 @@ const scoresRef = ref(db, "leaderboard");
         adaptiveDifficulty = 0,
         isPaused = false,
         storyInterval = null,
-        lbFilterMode = 'all';
+        lbFilterMode = 'all',
+        isDailyMission = false,
+        dailyIndex = 0,
+        dailyProblems = [];
 
     const elApp = document.getElementById('jeb-mission-control');
     const elHud = document.querySelector('.hud');
@@ -150,20 +160,78 @@ const scoresRef = ref(db, "leaderboard");
         if (mult >= 2) elFlames.classList.add(`combo-${mult}`);
     };
 
+    // --- SEEDED DAILY MISSION (v1.4) ---
+    const createSeededRng = (seedStr) => {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < seedStr.length; i++) {
+            h ^= seedStr.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return () => {
+            h += h << 13; h ^= h >>> 7;
+            h += h << 3;  h ^= h >>> 17;
+            h += h << 5;
+            return (h >>> 0) / 4294967296;
+        };
+    };
+
+    const buildDailyProblems = () => {
+        const rng = createSeededRng('KMP-' + DAILY_DATE_KEY);
+        const list = [];
+        for (let i = 0; i < 10; i++) {
+            const a = Math.floor(rng() * 8) + 2;
+            const x = Math.floor(rng() * 12) + 2;
+            const b = Math.floor(rng() * 15) + 1;
+            if (i < 4) {
+                list.push({ ctx: 'Payload Mass', sym: 'M', eqn: `${a} × ${x}`, ans: a * x });
+            } else if (i < 8) {
+                list.push({ ctx: 'Required Delta-V', sym: 'v', eqn: `${a}(v) + ${b} = ${a * x + b}`, ans: x });
+            } else {
+                list.push({ ctx: 'Thrust-To-Weight', sym: 'TWR', eqn: `TWR<sup>2</sup> + ${b} = ${x * x + b}`, ans: x });
+            }
+        }
+        return list;
+    };
+
+    // --- ROCKET SKINS (v1.4) ---
+    const unlockSkinsByPB = () => {
+        const pb = parseInt(localStorage.getItem(PB_KEY) || '0', 10);
+        const skinSelect = document.getElementById('skin-select');
+        if (!skinSelect) return;
+        const reqs = { stock: 0, cobalt: 5, crimson: 10, emerald: 20, gold: 35 };
+        Array.from(skinSelect.options).forEach((opt) => {
+            const needed = reqs[opt.value] || 0;
+            opt.disabled = pb < needed;
+        });
+    };
+
+    const applySelectedSkin = () => {
+        const skin = document.getElementById('skin-select')?.value || 'stock';
+        elSideRocket.classList.remove('skin-stock', 'skin-cobalt', 'skin-crimson', 'skin-emerald', 'skin-gold');
+        elSideRocket.classList.add(`skin-${skin}`);
+    };
+
     // Patch Notes Controls
     document.getElementById('btn-patch-notes').onclick = () => { sfxClick(); elPatchModal.style.display = 'flex'; };
     document.getElementById('btn-close-patch').onclick = () => { sfxClick(); elPatchModal.style.display = 'none'; };
     elPatchModal.onclick = (e) => { if (e.target === elPatchModal) elPatchModal.style.display = 'none'; };
 
-    // --- GLOBAL FIREBASE REALTIME DATABASE LEADERBOARD WITH MODE FILTERS ---
+    // --- GLOBAL FIREBASE REALTIME DATABASE LEADERBOARD WITH MODE & DAILY FILTERS ---
     const renderLeaderboard = async () => {
         elLbList.innerHTML = '<div class="lb-empty">Contacting Ground Control...</div>';
         try {
-            const q = query(scoresRef, orderByChild("level"), limitToLast(50));
+            const targetRef = lbFilterMode === 'daily'
+                ? ref(db, `daily_leaderboard/${DAILY_DATE_KEY}`)
+                : scoresRef;
+
+            const q = query(targetRef, orderByChild("level"), limitToLast(50));
             const snapshot = await get(q);
 
             if (!snapshot.exists()) {
-                elLbList.innerHTML = '<div class="lb-empty">No flights logged yet. Complete a mission to claim #1!</div>';
+                const msg = lbFilterMode === 'daily'
+                    ? `No Daily flights logged for ${DAILY_DATE_KEY} yet!`
+                    : 'No flights logged yet. Complete a mission to claim #1!';
+                elLbList.innerHTML = `<div class="lb-empty">${msg}</div>`;
                 return;
             }
 
@@ -172,7 +240,7 @@ const scoresRef = ref(db, "leaderboard");
                 scores.push(child.val());
             });
 
-            if (lbFilterMode !== 'all') {
+            if (lbFilterMode !== 'all' && lbFilterMode !== 'daily') {
                 scores = scores.filter((s) => (s.mode || '').toLowerCase() === lbFilterMode);
             }
 
@@ -222,19 +290,24 @@ const scoresRef = ref(db, "leaderboard");
         const savedMsg = document.getElementById('score-saved-msg');
         const saveBtn = document.getElementById('btn-save-score');
         const callsign = (nameInput.value.trim() || 'JEB').toUpperCase().slice(0, 12);
-        const mode = document.getElementById('mode-select').value;
+        const mode = isDailyMission ? 'daily' : document.getElementById('mode-select').value;
+        const targetRef = isDailyMission
+            ? ref(db, `daily_leaderboard/${DAILY_DATE_KEY}`)
+            : scoresRef;
 
         saveBtn.disabled = true;
         savedMsg.innerText = 'Transmitting to Ground Control...';
 
         try {
-            await push(scoresRef, {
+            await push(targetRef, {
                 name: callsign,
                 level: grade,
                 mode: mode,
                 createdAt: Date.now()
             });
-            savedMsg.innerText = `Logged globally: ${callsign} — LVL ${grade}!`;
+            savedMsg.innerText = isDailyMission
+                ? `Logged Daily (${DAILY_DATE_KEY}): ${callsign} — LVL ${grade}!`
+                : `Logged globally: ${callsign} — LVL ${grade}!`;
         } catch (err) {
             console.error(err);
             savedMsg.innerText = 'Transmission failed. Check Database URL/rules.';
@@ -300,6 +373,7 @@ const scoresRef = ref(db, "leaderboard");
         elStory.style.display = 'none';
         elSetup.style.display = 'block';
         elHud.style.display = 'flex';
+        unlockSkinsByPB();
         updateHUD();
     };
 
@@ -318,6 +392,17 @@ const scoresRef = ref(db, "leaderboard");
         if (earthDetached && earth) {
             earth.style.display = 'none';
         }
+        if (isDailyMission) {
+            const p = dailyProblems[dailyIndex];
+            elContext.innerText = `DAILY ${dailyIndex + 1}/10: ${p.ctx}`;
+            elInput.placeholder = `${p.sym} = ?`;
+            elEqn.innerHTML = p.eqn;
+            currentAns = p.ans;
+            elInput.value = '';
+            elInput.focus();
+            return;
+        }
+
         elInput.value = ''; elInput.focus();
         let a, b, c, x, base;
         
@@ -428,13 +513,36 @@ const scoresRef = ref(db, "leaderboard");
     };
 
     const flashScreen = (isCorrect) => {
-        elGame.classList.remove('anim-correct', 'anim-wrong'); void elGame.offsetWidth; 
+        elGame.classList.remove('anim-correct', 'anim-wrong', 'anim-shield'); void elGame.offsetWidth; 
         elGame.classList.add(isCorrect ? 'anim-correct' : 'anim-wrong');
         if (!isCorrect) {
             elApp.classList.remove('anim-shake'); void elApp.offsetWidth; elApp.classList.add('anim-shake');
             elJeb.style.filter = "drop-shadow(0 15px 15px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 40px rgba(239, 68, 68, 1))";
             setTimeout(() => { elJeb.style.filter = ""; elApp.classList.remove('anim-shake'); }, 600);
         }
+    };
+
+    const finishMission = (headline) => {
+        clearInterval(timerInterval);
+        isPaused = false;
+        document.getElementById('btn-pause').innerText = 'Pause Session';
+        elGame.style.display = 'none';
+        elEnd.style.display = 'block';
+        elRocketSide.style.display = 'none';
+
+        const prevPB = parseInt(localStorage.getItem(PB_KEY) || '0', 10);
+        const pbBanner = document.getElementById('pb-banner');
+        if (grade > prevPB) {
+            localStorage.setItem(PB_KEY, String(grade));
+            pbBanner.style.display = 'inline-block';
+        } else {
+            pbBanner.style.display = 'none';
+        }
+
+        document.getElementById('final-stats').innerHTML =
+            `${headline}<br>
+            <span style="font-size: 3rem; color: #60a5fa; text-shadow: 0 0 20px #60a5fa;">
+            LEVEL ${grade}</span>`;
     };
 
     const checkAnswer = () => {
@@ -452,6 +560,12 @@ const scoresRef = ref(db, "leaderboard");
             elHint.style.textShadow = "0 0 10px rgba(74, 222, 128, 0.8)";
             elHint.style.background = "rgba(74, 222, 128, 0.15)";
             elHint.style.borderColor = "rgba(74, 222, 128, 0.4)";
+
+            if (streak > 0 && streak % 10 === 0 && shields < 3) {
+                shields++;
+                sfxShield();
+                elHint.innerText = `SHIELD EARNED! (${shields}/3) — Kraken Defense ready!`;
+            }
 
             if (!earthDetached) {
                 elRocketSide.classList.remove('boost-earth');
@@ -479,11 +593,37 @@ const scoresRef = ref(db, "leaderboard");
             }, 2500);
 
             grade += mult;
-            if (mode === 'adaptive') {
+            if (mode === 'adaptive' && !isDailyMission) {
                 adaptiveDifficulty = Math.min(4.9, adaptiveDifficulty + 1);
             }
-            updateHUD(); generateProblem();
+            updateHUD();
+
+            if (isDailyMission) {
+                dailyIndex++;
+                if (dailyIndex >= dailyProblems.length) {
+                    finishMission(`DAILY MISSION (${DAILY_DATE_KEY}) COMPLETE!`);
+                    return;
+                }
+            }
+            generateProblem();
         } else {
+            if (shields > 0) {
+                shields--;
+                sfxShield();
+                elGame.classList.remove('anim-correct', 'anim-wrong', 'anim-shield');
+                void elGame.offsetWidth;
+                elGame.classList.add('anim-shield');
+                elHint.innerText = `SHIELD BLOCKED STRIKE! (${shields} left)`;
+                elHint.style.color = '#38bdf8';
+                elHint.style.textShadow = '0 0 12px rgba(56, 189, 248, 0.9)';
+                elHint.style.background = 'rgba(56, 189, 248, 0.15)';
+                elHint.style.borderColor = 'rgba(56, 189, 248, 0.5)';
+                updateHUD();
+                elInput.value = '';
+                elInput.focus();
+                return;
+            }
+
             sfxWrong();
             flashScreen(false);
             streak = 0;
@@ -492,7 +632,7 @@ const scoresRef = ref(db, "leaderboard");
             elHint.style.color = "#ef4444"; elHint.style.textShadow = "0 0 15px rgba(239, 68, 68, 0.9)"; 
             elHint.style.background = "rgba(239, 68, 68, 0.25)"; elHint.style.borderColor = "rgba(239, 68, 68, 0.6)";
             
-            if (mode === 'adaptive') {
+            if (mode === 'adaptive' && !isDailyMission) {
                 adaptiveDifficulty = Math.max(0, adaptiveDifficulty - 1);
             }
             updateHUD(); elInput.value = ''; elInput.focus();
@@ -511,7 +651,7 @@ const scoresRef = ref(db, "leaderboard");
                 localStorage.setItem('ksp_lockout_mode', penaltyMode);
                 triggerLockout(end, false, penaltyMode);
             } else {
-                if (mode !== 'adaptive') grade = Math.max(1, grade - 1); 
+                if (mode !== 'adaptive' && !isDailyMission) grade = Math.max(1, grade - 1); 
                 updateHUD();
                 generateProblem(); 
             }
@@ -522,6 +662,7 @@ const scoresRef = ref(db, "leaderboard");
         document.getElementById('stat-rank').innerText = getRankName(grade);
         document.getElementById('stat-grade').innerText = `LVL: ${grade}`;
         document.getElementById('stat-streak').innerText = `COMBO: x${getMultiplier()}`;
+        document.getElementById('stat-shields').innerText = `SHIELD: ${shields}`;
         document.getElementById('stat-wrong').innerText = `STRIKES: ${totalStrikes}/5`;
         document.getElementById('stat-timer').innerText = `T-MINUS: ${formatTime(timeLeft)}`;
         updatePlanetAndFlames();
@@ -533,7 +674,8 @@ const scoresRef = ref(db, "leaderboard");
             elLost.style.display = 'block';
             setTimeout(() => {
                 elLost.style.display = 'none'; elSetup.style.display = 'block';
-                grade = 1; streak = 0; totalStrikes = 0; timeLeft = 0; adaptiveDifficulty = 0; updateHUD();
+                grade = 1; streak = 0; shields = 0; totalStrikes = 0; timeLeft = 0; adaptiveDifficulty = 0;
+                isDailyMission = false; updateHUD();
             }, 2500);
         }
     });
@@ -547,26 +689,9 @@ const scoresRef = ref(db, "leaderboard");
             timeLeft--;
             updateHUD();
             if (timeLeft <= 0) {
-                clearInterval(timerInterval);
-                isPaused = false;
-                document.getElementById('btn-pause').innerText = 'Pause Session';
-                elGame.style.display = 'none';
-                elEnd.style.display = 'block';
-                elRocketSide.style.display = 'none';
-
-                const prevPB = parseInt(localStorage.getItem(PB_KEY) || '0', 10);
-                const pbBanner = document.getElementById('pb-banner');
-                if (grade > prevPB) {
-                    localStorage.setItem(PB_KEY, String(grade));
-                    pbBanner.style.display = 'inline-block';
-                } else {
-                    pbBanner.style.display = 'none';
-                }
-
-                document.getElementById('final-stats').innerHTML =
-                    `Final Orbit Reached (${getRankName(grade)}):<br>
-                    <span style="font-size: 3rem; color: #60a5fa; text-shadow: 0 0 20px #60a5fa;">
-                    LEVEL ${grade}</span>`;
+                finishMission(isDailyMission
+                    ? `DAILY MISSION (${DAILY_DATE_KEY}) TIME UP:`
+                    : `Final Orbit Reached (${getRankName(grade)}):`);
             }
         }, 1000);
     };
@@ -617,8 +742,10 @@ const scoresRef = ref(db, "leaderboard");
 
     document.getElementById('btn-ignite').onclick = () => {
         sfxLaunch();
-        grade = 1; streak = 0; totalStrikes = 0; adaptiveDifficulty = 0;
+        isDailyMission = false;
+        grade = 1; streak = 0; shields = 0; totalStrikes = 0; adaptiveDifficulty = 0;
         timeLeft = parseInt(document.getElementById('time-limit').value);
+        applySelectedSkin();
         elSetup.style.display = 'none';
         elLaunchOverlay.style.display = 'flex';
         elHud.style.display = 'none';
@@ -637,6 +764,31 @@ const scoresRef = ref(db, "leaderboard");
         }, 2500);
     };
 
+    document.getElementById('btn-daily-mission').onclick = () => {
+        sfxLaunch();
+        isDailyMission = true;
+        dailyProblems = buildDailyProblems();
+        dailyIndex = 0;
+        grade = 1; streak = 0; shields = 0; totalStrikes = 0;
+        timeLeft = 180; // 3-minute daily sprint
+        applySelectedSkin();
+        elSetup.style.display = 'none';
+        elLaunchOverlay.style.display = 'flex';
+        elHud.style.display = 'none';
+        elApp.classList.add('anim-shake');
+
+        setTimeout(() => {
+            elLaunchOverlay.style.display = 'none';
+            elHud.style.display = 'flex';
+            elApp.classList.remove('anim-shake');
+            elGame.style.display = 'block'; elRocketSide.style.display = 'block';
+            elHint.innerText = `Daily Challenge ${DAILY_DATE_KEY} — Good luck!`;
+            elHint.style.color = "#4ade80";
+            updateHUD(); generateProblem();
+            startMissionTimer();
+        }, 2500);
+    };
+
     document.getElementById('btn-return-menu').onclick = () => {
         sfxClick();
         elEnd.style.display = 'none';
@@ -648,6 +800,7 @@ const scoresRef = ref(db, "leaderboard");
         document.getElementById('score-saved-msg').innerText = '';
         document.getElementById('pilot-name').value = '';
         document.getElementById('pb-banner').style.display = 'none';
+        unlockSkinsByPB();
     };
 
     document.getElementById('btn-resume').onclick = () => { 
