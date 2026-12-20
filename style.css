@@ -254,16 +254,16 @@ body {
     flex-wrap: wrap;
     gap: 8px;
     background: linear-gradient(180deg, rgba(2,6,23,0.95) 0%, rgba(2,6,23,0.8) 70%, transparent 100%); 
-    padding: 12px 28px; 
+    padding: 12px 24px; 
     border-bottom: 1px solid rgba(74, 222, 128, 0.3); 
-    font-size: 1.15rem; 
+    font-size: 1.05rem; 
     text-shadow: 0 0 10px rgba(74, 222, 128, 0.8);
     z-index: 100010;
     box-sizing: border-box;
 }
 
 .hud span {
-    background: rgba(2, 6, 23, 0.85); padding: 5px 12px; border-radius: 6px;
+    background: rgba(2, 6, 23, 0.85); padding: 5px 10px; border-radius: 6px;
     border: 1px solid rgba(74, 222, 128, 0.4); box-shadow: inset 0 0 15px rgba(74,222,128,0.2);
 }
 
@@ -290,7 +290,7 @@ body {
     border-radius: 16px; 
     text-align: center; 
     width: 90%; 
-    max-width: 600px; 
+    max-width: 620px; 
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9);
     position: relative; 
     z-index: 3; 
@@ -331,13 +331,13 @@ body {
 
 input, select { 
     background: #020617; border: 2px solid #334155; color: #4ade80; 
-    font-size: 1.8rem; padding: 12px; text-align: center; margin: 12px 10px; 
+    font-size: 1.5rem; padding: 10px 12px; text-align: center; margin: 10px 8px; 
     border-radius: 8px; outline: none; font-family: inherit;
     box-shadow: inset 0 4px 8px rgba(0,0,0,0.7);
     transition: all 0.2s;
 }
 input:focus, select:focus { 
-    border-color: #4ade80; transform: scale(1.05);
+    border-color: #4ade80; transform: scale(1.03);
     box-shadow: inset 0 4px 8px rgba(0,0,0,0.7), 0 0 30px rgba(74, 222, 128, 0.6); 
 }
 
@@ -371,8 +371,8 @@ input:focus, select:focus {
 }
 
 button { 
-    font-family: inherit; font-size: 1.5rem; font-weight: bold; 
-    text-transform: uppercase; padding: 15px 40px; margin-top: 20px; 
+    font-family: inherit; font-size: 1.4rem; font-weight: bold; 
+    text-transform: uppercase; padding: 14px 34px; margin-top: 18px; 
     border-radius: 8px; cursor: pointer; transition: all 0.1s;
     text-shadow: 0 2px 4px rgba(0,0,0,0.8);
 }
@@ -431,8 +431,13 @@ button:disabled { background: #334155; color: #94a3b8; border: 2px solid #1e293b
 
 @keyframes flashCorrect { 0% { box-shadow: 0 0 100px #22c55e; border-color: #22c55e; transform: scale(1.03); } 100% { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9); border-color: #1e293b; transform: scale(1); } }
 @keyframes flashWrong { 0% { box-shadow: 0 0 120px #ef4444; border-color: #ef4444; transform: translateX(-20px) rotate(-2deg); } 25% { transform: translateX(20px) rotate(2deg); } 50% { transform: translateX(-20px) rotate(-2deg); } 75% { transform: translateX(20px) rotate(2deg); } 100% { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9); border-color: #1e293b; transform: translateX(0) rotate(0deg); } }
+@keyframes shieldPop {
+    0% { box-shadow: 0 0 90px #38bdf8; border-color: #38bdf8; transform: scale(1.02); }
+    100% { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9); border-color: #1e293b; transform: scale(1); }
+}
 .anim-correct { animation: flashCorrect 0.6s ease-out; }
 .anim-wrong { animation: flashWrong 0.5s ease-in-out; }
+.anim-shield { animation: shieldPop 0.6s ease-out; }
 
 /* --- SIDE ROCKET & PLANET DESTINATIONS --- */
 #rocket-side-screen {
@@ -492,6 +497,13 @@ button:disabled { background: #334155; color: #94a3b8; border: 2px solid #1e293b
     width: 100%; height: auto; display: block;
     transform: scaleY(1.5); transform-origin: bottom center;
 }
+
+/* --- ROCKET SKINS (v1.4) --- */
+#side-rocket.skin-stock img { filter: none; }
+#side-rocket.skin-cobalt img { filter: hue-rotate(190deg) saturate(1.8) brightness(1.1); }
+#side-rocket.skin-crimson img { filter: hue-rotate(320deg) saturate(2.1) brightness(1.05); }
+#side-rocket.skin-emerald img { filter: hue-rotate(105deg) saturate(1.9) brightness(1.05); }
+#side-rocket.skin-gold img { filter: sepia(1) saturate(3) hue-rotate(5deg) brightness(1.15); }
 
 .flames {
     position: absolute; top: 96%; left: 50%; transform: translateX(-50%);
