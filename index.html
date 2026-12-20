@@ -16,6 +16,7 @@
 
         <div id="rocket-side-screen">
             <div class="side-stars"></div>
+            <div id="planet-badge">KERBIN</div>
             <div class="earth-horizon"></div>
             <div id="side-rocket" class="rocket-ship">
                 <img src="https://i.postimg.cc/tg8wwz6J/Gemini-Generated-Image-u8wlc3u8wlc3u8wl-removebg-preview.png" alt="Artemis II Craft">
@@ -24,10 +25,12 @@
         </div>
 
         <div class="hud">
-            <span>COMMANDER: JEBEDIAH KERMAN</span>
+            <span>RANK: <b id="stat-rank">CADET</b></span>
             <span id="stat-grade" style="color: #60a5fa; text-shadow: 0 0 8px #60a5fa;">LVL: 1</span>
+            <span id="stat-streak" style="color: #fb923c; text-shadow: 0 0 8px #fb923c;">COMBO: x1</span>
             <span id="stat-timer" style="color: #fbbf24; text-shadow: 0 0 8px #fbbf24;">T-MINUS: --:--</span>
             <span id="stat-wrong" style="color: #ef4444; text-shadow: 0 0 15px #ef4444; font-weight: bold;">STRIKES: 0/5</span>
+            <button id="btn-mute" title="Toggle Sound">SFX: ON</button>
         </div>
         
         <img id="jeb-img" src="https://i.postimg.cc/fWGMtCbJ/Gemini-Generated-Image-u6cq4lu6cq4lu6cq.png" class="jeb-portrait" alt="Jebediah Kerman">
@@ -51,6 +54,17 @@
         <div id="patch-notes-modal">
             <div class="patch-modal-content">
                 <h2>PATCH NOTES</h2>
+                <div class="patch-entry">
+                    <h3>v1.3 — Flight Systems Overhaul</h3>
+                    <ul>
+                        <li>Added Streak Combo Multiplier (x1–x4) with flame boost and unlockable Pilot Ranks.</li>
+                        <li>Added Planet Destinations in the side viewport: Kerbin, Mun (LVL 5), Minmus (LVL 10), Duna (LVL 20), and Jool (LVL 35).</li>
+                        <li>Added mode filters (All, Basic, Advanced, Adaptive) to the Global Leaderboard.</li>
+                        <li>Added Web Audio retro sound effects with a HUD Mute toggle.</li>
+                        <li>Added local Personal Best tracking and a Splashdown celebration banner.</li>
+                        <li>Added an on-screen compact number pad for mobile and tablet pilots.</li>
+                    </ul>
+                </div>
                 <div class="patch-entry">
                     <h3>v1.2 — Global Leaderboard Update</h3>
                     <ul>
@@ -87,10 +101,15 @@
         <div id="leaderboard-modal">
             <div class="patch-modal-content">
                 <h2>TOP PILOTS // HIGHEST LVL</h2>
+                <div id="lb-filter-bar">
+                    <button class="lb-filter-btn active" data-mode="all">ALL</button>
+                    <button class="lb-filter-btn" data-mode="basic">BASIC</button>
+                    <button class="lb-filter-btn" data-mode="advanced">ADVANCED</button>
+                    <button class="lb-filter-btn" data-mode="adaptive">ADAPTIVE</button>
+                </div>
                 <div id="leaderboard-list"></div>
                 <div style="text-align: center; margin-top: 20px;">
                     <button id="btn-close-lb" class="btn-action" style="padding: 12px 34px; font-size: 1.25rem; margin-top: 0;">Close</button>
-                    <button id="btn-clear-lb" class="btn-secondary" style="padding: 12px 24px; font-size: 1.1rem; margin-top: 0;">Reset</button>
                 </div>
             </div>
         </div>
@@ -138,15 +157,34 @@
             <div id="jeb-hint" class="jeb-advice">"Check your staging!"</div><br>
             <div id="mission-context" class="mission-context">CALCULATE: DELTA-V</div>
             <div class="eqn" id="display-eqn">---</div>
-            <input type="number" id="user-ans" placeholder="? = ?" autocomplete="off"><br>
-            <button id="btn-submit" class="btn-action">Execute Burn</button>
-            <button id="btn-pause" class="btn-launch" style="margin-left:15px;">Pause Session</button>
+            <input type="number" id="user-ans" placeholder="? = ?" autocomplete="off" inputmode="numeric"><br>
+            <div id="mobile-keypad">
+                <button type="button" data-key="7">7</button>
+                <button type="button" data-key="8">8</button>
+                <button type="button" data-key="9">9</button>
+                <button type="button" data-key="4">4</button>
+                <button type="button" data-key="5">5</button>
+                <button type="button" data-key="6">6</button>
+                <button type="button" data-key="1">1</button>
+                <button type="button" data-key="2">2</button>
+                <button type="button" data-key="3">3</button>
+                <button type="button" data-key="-">±</button>
+                <button type="button" data-key="0">0</button>
+                <button type="button" data-key="back">⌫</button>
+                <button type="button" data-key="clear" class="kp-wide">CLR</button>
+                <button type="button" data-key="enter" class="kp-wide kp-go">BURN</button>
+            </div>
+            <div class="game-actions">
+                <button id="btn-submit" class="btn-action">Execute Burn</button>
+                <button id="btn-pause" class="btn-launch" style="margin-left:15px;">Pause Session</button>
+            </div>
         </div>
 
         <!-- END SCREEN -->
         <div id="scr-end" class="panel" style="display:none">
-            <h1 style="font-size: 3rem; color: #4ade80; text-shadow: 0 0 20px #4ade80;">SPLASHDOWN SUCCESSFUL</h1>
-            <p id="final-stats" style="font-size: 1.8rem; margin: 20px 0; color: #fff;"></p>
+            <h1 style="font-size: 3rem; color: #4ade80; text-shadow: 0 0 20px #4ade80; margin-bottom: 10px;">SPLASHDOWN SUCCESSFUL</h1>
+            <div id="pb-banner" style="display:none;">★ NEW PERSONAL BEST! ★</div>
+            <p id="final-stats" style="font-size: 1.8rem; margin: 18px 0; color: #fff;"></p>
             <div style="margin: 15px 0;">
                 <input type="text" id="pilot-name" placeholder="ENTER CALLSIGN" maxlength="12" style="width: 260px; font-size: 1.4rem; text-transform: uppercase;">
                 <button id="btn-save-score" class="btn-action" style="padding: 12px 24px; font-size: 1.3rem; margin-top: 0;">Save Score</button>
