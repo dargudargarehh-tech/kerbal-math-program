@@ -18,7 +18,7 @@
             <div class="side-stars"></div>
             <div id="planet-badge">KERBIN</div>
             <div class="earth-horizon"></div>
-            <div id="side-rocket" class="rocket-ship">
+            <div id="side-rocket" class="rocket-ship skin-stock">
                 <img src="https://i.postimg.cc/tg8wwz6J/Gemini-Generated-Image-u8wlc3u8wlc3u8wl-removebg-preview.png" alt="Artemis II Craft">
                 <div class="flames"></div>
             </div>
@@ -28,6 +28,7 @@
             <span>RANK: <b id="stat-rank">CADET</b></span>
             <span id="stat-grade" style="color: #60a5fa; text-shadow: 0 0 8px #60a5fa;">LVL: 1</span>
             <span id="stat-streak" style="color: #fb923c; text-shadow: 0 0 8px #fb923c;">COMBO: x1</span>
+            <span id="stat-shields" style="color: #38bdf8; text-shadow: 0 0 8px #38bdf8;">SHIELD: 0</span>
             <span id="stat-timer" style="color: #fbbf24; text-shadow: 0 0 8px #fbbf24;">T-MINUS: --:--</span>
             <span id="stat-wrong" style="color: #ef4444; text-shadow: 0 0 15px #ef4444; font-weight: bold;">STRIKES: 0/5</span>
             <button id="btn-mute" title="Toggle Sound">SFX: ON</button>
@@ -54,6 +55,14 @@
         <div id="patch-notes-modal">
             <div class="patch-modal-content">
                 <h2>PATCH NOTES</h2>
+                <div class="patch-entry">
+                    <h3>v1.4 — Daily Missions, Skins & Kraken Shields</h3>
+                    <ul>
+                        <li>Added the Daily Mission Challenge: 10 seeded problems shared globally each day, with a dedicated DAILY leaderboard tab.</li>
+                        <li>Added unlockable Rocket Skins in Flight Prep tied to your Personal Best level.</li>
+                        <li>Added the Kraken Defense Shield: earn 1 Shield every 10-answer streak (max 3) to block a strike automatically.</li>
+                    </ul>
+                </div>
                 <div class="patch-entry">
                     <h3>v1.3 — Flight Systems Overhaul</h3>
                     <ul>
@@ -106,6 +115,7 @@
                     <button class="lb-filter-btn" data-mode="basic">BASIC</button>
                     <button class="lb-filter-btn" data-mode="advanced">ADVANCED</button>
                     <button class="lb-filter-btn" data-mode="adaptive">ADAPTIVE</button>
+                    <button class="lb-filter-btn" data-mode="daily">DAILY</button>
                 </div>
                 <div id="leaderboard-list"></div>
                 <div style="text-align: center; margin-top: 20px;">
@@ -130,7 +140,7 @@
         <!-- FLIGHT PREP / PICK MISSION TIME -->
         <div id="scr-setup" class="panel" style="display:none;">
             <h1 style="color:#fff;">FLIGHT PREP</h1>
-            <div style="margin: 20px 0;">
+            <div style="margin: 15px 0;">
                 <label>MISSION DURATION:</label>
                 <select id="time-limit">
                     <option value="60">1 MINUTE</option>
@@ -140,7 +150,7 @@
                 </select>
             </div>
 
-            <div style="margin: 20px 0;">
+            <div style="margin: 15px 0;">
                 <label>COMPUTER MODE:</label>
                 <select id="mode-select">
                     <option value="basic">BASIC ARITHMETIC</option>
@@ -149,7 +159,21 @@
                 </select>
             </div>
 
-            <button id="btn-ignite" class="btn-launch">Ignite Engines</button>
+            <div style="margin: 15px 0;">
+                <label>ROCKET SKIN:</label>
+                <select id="skin-select">
+                    <option value="stock">STOCK ARTEMIS (DEFAULT)</option>
+                    <option value="cobalt" disabled>COBALT ION (PB LVL 5)</option>
+                    <option value="crimson" disabled>CRIMSON DUNA (PB LVL 10)</option>
+                    <option value="emerald" disabled>EMERALD JOOL (PB LVL 20)</option>
+                    <option value="gold" disabled>GOLDEN KRAKEN (PB LVL 35)</option>
+                </select>
+            </div>
+
+            <div>
+                <button id="btn-ignite" class="btn-launch">Ignite Engines</button>
+                <button id="btn-daily-mission" class="btn-action" style="margin-left: 12px;">Daily Mission (10)</button>
+            </div>
         </div>
 
         <!-- ACTIVE GAME SCREEN -->
