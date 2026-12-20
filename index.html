@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kerbal Math Program</title>
+    <link rel="icon" type="image/jpeg" href="https://i.postimg.cc/KYFgNYZ8/Gemini-Generated-Image-6255beee01e12b03.jpg">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="jeb-mission-control" class="title-bg">
+        <div id="launch-overlay">
+            <img src="https://images.unsplash.com/photo-1517976487492-5750f3195933?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" alt="Rocket Launch">
+            <div class="launch-text">LIFTOFF!</div>
+        </div>
+
+        <div id="rocket-side-screen">
+            <div class="side-stars"></div>
+            <div class="earth-horizon"></div>
+            <div id="side-rocket" class="rocket-ship">
+                <img src="https://i.postimg.cc/tg8wwz6J/Gemini-Generated-Image-u8wlc3u8wlc3u8wl-removebg-preview.png" alt="Artemis II Craft">
+                <div class="flames"></div>
+            </div>
+        </div>
+
+        <div class="hud">
+            <span>COMMANDER: JEBEDIAH KERMAN</span>
+            <span id="stat-grade" style="color: #60a5fa; text-shadow: 0 0 8px #60a5fa;">LVL: 1</span>
+            <span id="stat-timer" style="color: #fbbf24; text-shadow: 0 0 8px #fbbf24;">T-MINUS: --:--</span>
+            <span id="stat-wrong" style="color: #ef4444; text-shadow: 0 0 15px #ef4444; font-weight: bold;">STRIKES: 0/5</span>
+        </div>
+        
+        <img id="jeb-img" src="https://i.postimg.cc/fWGMtCbJ/Gemini-Generated-Image-u6cq4lu6cq4lu6cq.png" class="jeb-portrait" alt="Jebediah Kerman">
+        <div id="telemetry-lost">SIGNAL LOST<br><span style="font-size: 1.5rem; color: #f87171;">MISSION ABORTED DUE TO TAB SWITCH</span></div>
+
+        <!-- TITLE SCREEN -->
+        <div id="scr-title" class="panel" style="max-width: 780px; border-top-color: #4ade80;">
+            <div class="story-badge">KERBAL SPACE PROGRAM // FLIGHT TERMINAL</div>
+            <h1 class="title-logo">KERBAL MATH<br>PROGRAM</h1>
+            <p class="title-sub">Mission Control: Operation Orbital Burn</p>
+            <button id="btn-start-title" class="btn-launch" style="font-size: 1.8rem; padding: 18px 55px;">Start Mission</button>
+        </div>
+
+        <!-- PATCH NOTES BUTTON (BOTTOM OF TITLE SCREEN) -->
+        <button id="btn-patch-notes">Patch Notes</button>
+
+        <!-- PATCH NOTES MODAL -->
+        <div id="patch-notes-modal">
+            <div class="patch-modal-content">
+                <h2>PATCH NOTES</h2>
+                <div class="patch-entry">
+                    <h3>v1.1 — Title Screen & Briefing Update</h3>
+                    <ul>
+                        <li>Added custom hand-drawn rocket & equation background to the Title Screen.</li>
+                        <li>Added an animated Story Briefing transmission before Flight Prep.</li>
+                        <li>Added a Pause Session overlay and Resume button.</li>
+                        <li>Added this Patch Notes viewer at the bottom of the Title Screen.</li>
+                    </ul>
+                </div>
+                <div class="patch-entry">
+                    <h3>v1.0 — Core Flight Systems</h3>
+                    <ul>
+                        <li>Added Adaptive Flight Path mode alongside Basic Arithmetic and Advanced Algebra.</li>
+                        <li>Added side telemetry viewport with rocket boost and Earth launch animation.</li>
+                        <li>Added 5-strike Kraken Attack / Study Time lockout system with timer persistence.</li>
+                    </ul>
+                </div>
+                <div style="text-align: center;">
+                    <button id="btn-close-patch" class="btn-action" style="padding: 12px 34px; font-size: 1.25rem; margin-top: 10px;">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STORY BRIEFING SCREEN -->
+        <div id="scr-story" class="panel" style="display:none; max-width: 740px; border-top-color: #60a5fa;">
+            <div class="story-badge">INCOMING TRANSMISSION // GROUND CONTROL</div>
+            <h1 style="color:#fff; margin: 5px 0 15px 0; font-size: 2.4rem;">MISSION BRIEFING</h1>
+            <div class="story-box">
+                <span id="story-text"></span><span id="story-cursor" class="cursor-blink"></span>
+            </div>
+            <div>
+                <button id="btn-to-setup" class="btn-action">Proceed to Flight Prep</button>
+                <button id="btn-skip-story" class="btn-secondary">Skip</button>
+            </div>
+        </div>
+
+        <!-- FLIGHT PREP / PICK MISSION TIME -->
+        <div id="scr-setup" class="panel" style="display:none;">
+            <h1 style="color:#fff;">FLIGHT PREP</h1>
+            <div style="margin: 20px 0;">
+                <label>MISSION DURATION:</label>
+                <select id="time-limit">
+                    <option value="60">1 MINUTE</option>
+                    <option value="300">5 MINUTES</option>
+                    <option value="600">10 MINUTES</option>
+                    <option value="1800">30 MINUTES</option>
+                </select>
+            </div>
+
+            <div style="margin: 20px 0;">
+                <label>COMPUTER MODE:</label>
+                <select id="mode-select">
+                    <option value="basic">BASIC ARITHMETIC</option>
+                    <option value="advanced">ADVANCED ALGEBRA</option>
+                    <option value="adaptive" selected>ADAPTIVE FLIGHT PATH</option>
+                </select>
+            </div>
+
+            <button id="btn-ignite" class="btn-launch">Ignite Engines</button>
+        </div>
+
+        <!-- ACTIVE GAME SCREEN -->
+        <div id="scr-game" class="panel" style="display:none">
+            <div id="jeb-hint" class="jeb-advice">"Check your staging!"</div><br>
+            <div id="mission-context" class="mission-context">CALCULATE: DELTA-V</div>
+            <div class="eqn" id="display-eqn">---</div>
+            <input type="number" id="user-ans" placeholder="? = ?" autocomplete="off"><br>
+            <button id="btn-submit" class="btn-action">Execute Burn</button>
+            <button id="btn-pause" class="btn-launch" style="margin-left:15px;">Pause Session</button>
+        </div>
+
+        <!-- END SCREEN -->
+        <div id="scr-end" class="panel" style="display:none">
+            <h1 style="font-size: 3rem; color: #4ade80; text-shadow: 0 0 20px #4ade80;">SPLASHDOWN SUCCESSFUL</h1>
+            <p id="final-stats" style="font-size: 1.8rem; margin: 30px 0; color: #fff;"></p>
+            <button id="btn-return-menu" class="btn-launch">New Mission</button>
+        </div>
+
+        <!-- LOCKOUT SCREEN -->
+        <div id="video-fullscreen">
+            <h1 style="color: #ef4444; font-size: 4rem; text-shadow: 0 0 30px #ef4444; margin-bottom: 0; letter-spacing: 5px;">KRAKEN ATTACK</h1>
+            <p style="color: #f87171; font-size: 1.8rem; margin-bottom: 20px; font-weight: bold;">Catastrophic Hull Failure. You hit 5 strikes.</p>
+            <h2 id="lockout-timer" style="color: #fff; font-size: 4rem; margin-bottom: 40px; font-weight: bold; background: rgba(0,0,0,0.5); padding: 10px 30px; border-radius: 8px;">--:--:--</h2>
+            
+            <div id="video-container-wrapper" style="position: relative; width: 800px; max-width: 90vw; height: 450px; border: 6px solid #ef4444; border-radius: 8px; box-shadow: 0 0 80px rgba(239, 68, 68, 0.6); overflow: hidden;">
+                <iframe id="kraken-video" width="100%" height="100%" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                <div id="audio-unlocker" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); color:#ef4444; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:2rem; font-weight:bold; text-shadow: 0 0 10px #ef4444;">
+                    [ CLICK TO INITIALIZE COMMUNICATIONS ]
+                </div>
+            </div>
+
+            <div id="times-table-container" style="display:none; width: 90vw; height: 50vh; overflow: auto; border: 4px solid #ef4444; border-radius: 8px; box-shadow: 0 0 60px rgba(239, 68, 68, 0.6); margin-bottom: 20px;"></div>
+            
+            <button id="btn-resume" class="btn-action" style="margin-top: 40px;" disabled>Awaiting Ground Control...</button>
+            <button id="btn-bypass" class="btn-launch" style="margin-top: 15px; background: #ef4444; border-color:#7f1d1d;">
+                EMERGENCY ABORT (STRIKE PENALTY)
+            </button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
