@@ -29,8 +29,45 @@ const db = getDatabase(fbApp);
 const scoresRef = ref(db, "leaderboard");
 
 (function() {
+    // --- WEB AUDIO SYNTHESIZER (NO EXTERNAL FILES NEEDED) ---
+    let audioCtx = null;
+    let isMuted = false;
+
+    const playTone = (freq, duration = 0.1, type = 'sine', volume = 0.12) => {
+        if (isMuted) return;
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        } catch (e) { /* Ignore audio errors */ }
+    };
+
+    const sfxClick = () => playTone(620, 0.04, 'square', 0.05);
+    const sfxCorrect = () => {
+        playTone(523.25, 0.1, 'triangle', 0.12);
+        setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.12), 70);
+        setTimeout(() => playTone(783.99, 0.18, 'triangle', 0.12), 140);
+    };
+    const sfxWrong = () => {
+        playTone(180, 0.25, 'sawtooth', 0.12);
+        setTimeout(() => playTone(130, 0.25, 'sawtooth', 0.12), 120);
+    };
+    const sfxLaunch = () => {
+        playTone(90, 0.6, 'sawtooth', 0.14);
+        setTimeout(() => playTone(140, 0.7, 'sawtooth', 0.1), 250);
+    };
+
     // --- CONFIG & PERSISTENCE ---
     const LOCK_DURATION = 5 * 60 * 1000; // 5 Minutes
+    const PB_KEY = 'ksp_personal_best';
     const checkLock = () => {
         const lockTime = localStorage.getItem('ksp_lockout_end');
         const lockMode = localStorage.getItem('ksp_lockout_mode') || 'advanced';
@@ -39,14 +76,16 @@ const scoresRef = ref(db, "leaderboard");
 
     let earthDetached = false;
     let grade = 1,
+        streak = 0,
         currentAns = 0,
         totalStrikes = 0,
         timeLeft = 0,
         timerInterval,
         adaptiveDifficulty = 0,
         isPaused = false,
-        storyInterval = null;
-    
+        storyInterval = null,
+        lbFilterMode = 'all';
+
     const elApp = document.getElementById('jeb-mission-control');
     const elHud = document.querySelector('.hud');
     const elTitle = document.getElementById('scr-title');
@@ -68,17 +107,59 @@ const scoresRef = ref(db, "leaderboard");
     const elLaunchOverlay = document.getElementById('launch-overlay');
     const elRocketSide = document.getElementById('rocket-side-screen');
     const elSideRocket = document.getElementById('side-rocket');
+    const elFlames = elSideRocket.querySelector('.flames');
+    const elPlanetBadge = document.getElementById('planet-badge');
+    const elMuteBtn = document.getElementById('btn-mute');
+
+    elMuteBtn.onclick = () => {
+        isMuted = !isMuted;
+        elMuteBtn.innerText = isMuted ? 'SFX: OFF' : 'SFX: ON';
+        elMuteBtn.classList.toggle('muted', isMuted);
+    };
+
+    const getRankName = (lvl) => {
+        if (lvl >= 35) return 'KRAKEN SURVIVOR';
+        if (lvl >= 20) return 'FLIGHT DIRECTOR';
+        if (lvl >= 10) return 'MISSION SPECIALIST';
+        if (lvl >= 5) return 'PILOT';
+        return 'CADET';
+    };
+
+    const getMultiplier = () => Math.min(4, 1 + Math.floor(streak / 3));
+
+    const updatePlanetAndFlames = () => {
+        elRocketSide.classList.remove('zone-mun', 'zone-minmus', 'zone-duna', 'zone-jool');
+        if (grade >= 35) {
+            elRocketSide.classList.add('zone-jool');
+            elPlanetBadge.innerText = 'JOOL';
+        } else if (grade >= 20) {
+            elRocketSide.classList.add('zone-duna');
+            elPlanetBadge.innerText = 'DUNA';
+        } else if (grade >= 10) {
+            elRocketSide.classList.add('zone-minmus');
+            elPlanetBadge.innerText = 'MINMUS';
+        } else if (grade >= 5) {
+            elRocketSide.classList.add('zone-mun');
+            elPlanetBadge.innerText = 'MUN';
+        } else {
+            elPlanetBadge.innerText = 'KERBIN';
+        }
+
+        const mult = getMultiplier();
+        elFlames.classList.remove('combo-2', 'combo-3', 'combo-4');
+        if (mult >= 2) elFlames.classList.add(`combo-${mult}`);
+    };
 
     // Patch Notes Controls
-    document.getElementById('btn-patch-notes').onclick = () => { elPatchModal.style.display = 'flex'; };
-    document.getElementById('btn-close-patch').onclick = () => { elPatchModal.style.display = 'none'; };
+    document.getElementById('btn-patch-notes').onclick = () => { sfxClick(); elPatchModal.style.display = 'flex'; };
+    document.getElementById('btn-close-patch').onclick = () => { sfxClick(); elPatchModal.style.display = 'none'; };
     elPatchModal.onclick = (e) => { if (e.target === elPatchModal) elPatchModal.style.display = 'none'; };
 
-    // --- GLOBAL FIREBASE REALTIME DATABASE LEADERBOARD ---
+    // --- GLOBAL FIREBASE REALTIME DATABASE LEADERBOARD WITH MODE FILTERS ---
     const renderLeaderboard = async () => {
         elLbList.innerHTML = '<div class="lb-empty">Contacting Ground Control...</div>';
         try {
-            const q = query(scoresRef, orderByChild("level"), limitToLast(10));
+            const q = query(scoresRef, orderByChild("level"), limitToLast(50));
             const snapshot = await get(q);
 
             if (!snapshot.exists()) {
@@ -86,11 +167,22 @@ const scoresRef = ref(db, "leaderboard");
                 return;
             }
 
-            const scores = [];
+            let scores = [];
             snapshot.forEach((child) => {
                 scores.push(child.val());
             });
-            scores.sort((a, b) => b.level - a.level); // highest first
+
+            if (lbFilterMode !== 'all') {
+                scores = scores.filter((s) => (s.mode || '').toLowerCase() === lbFilterMode);
+            }
+
+            scores.sort((a, b) => b.level - a.level);
+            scores = scores.slice(0, 10);
+
+            if (scores.length === 0) {
+                elLbList.innerHTML = `<div class="lb-empty">No flights logged in ${lbFilterMode.toUpperCase()} mode yet.</div>`;
+                return;
+            }
 
             let html = '<table class="lb-table"><tr><th>#</th><th>CALLSIGN</th><th>LVL</th><th>MODE</th></tr>';
             scores.forEach((entry, idx) => {
@@ -106,18 +198,26 @@ const scoresRef = ref(db, "leaderboard");
         }
     };
 
+    document.querySelectorAll('.lb-filter-btn').forEach((btn) => {
+        btn.onclick = () => {
+            sfxClick();
+            document.querySelectorAll('.lb-filter-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            lbFilterMode = btn.dataset.mode;
+            renderLeaderboard();
+        };
+    });
+
     document.getElementById('btn-leaderboard').onclick = () => {
+        sfxClick();
         renderLeaderboard();
         elLbModal.style.display = 'flex';
     };
-    document.getElementById('btn-close-lb').onclick = () => { elLbModal.style.display = 'none'; };
+    document.getElementById('btn-close-lb').onclick = () => { sfxClick(); elLbModal.style.display = 'none'; };
     elLbModal.onclick = (e) => { if (e.target === elLbModal) elLbModal.style.display = 'none'; };
 
-    // Hide Reset button so players can't wipe the global leaderboard
-    const clearBtn = document.getElementById('btn-clear-lb');
-    if (clearBtn) clearBtn.style.display = 'none';
-
     document.getElementById('btn-save-score').onclick = async () => {
+        sfxClick();
         const nameInput = document.getElementById('pilot-name');
         const savedMsg = document.getElementById('score-saved-msg');
         const saveBtn = document.getElementById('btn-save-score');
@@ -142,6 +242,24 @@ const scoresRef = ref(db, "leaderboard");
         }
     };
 
+    // --- MOBILE ON-SCREEN KEYPAD ---
+    document.getElementById('mobile-keypad').addEventListener('click', (e) => {
+        const key = e.target.dataset.key;
+        if (!key) return;
+        sfxClick();
+        if (key === 'clear') {
+            elInput.value = '';
+        } else if (key === 'back') {
+            elInput.value = elInput.value.slice(0, -1);
+        } else if (key === '-') {
+            elInput.value = elInput.value.startsWith('-') ? elInput.value.slice(1) : '-' + elInput.value;
+        } else if (key === 'enter') {
+            checkAnswer();
+        } else {
+            elInput.value += key;
+        }
+    });
+
     // Story Typewriter
     const fullStory = 
         "YEAR 2026 — KERBAL SPACE CENTER.\n\n" +
@@ -152,6 +270,7 @@ const scoresRef = ref(db, "leaderboard");
         "Five bad burns will summon the dreaded SPACE KRAKEN.";
 
     const startStory = () => {
+        sfxClick();
         elApp.classList.remove('title-bg');
         elTitle.style.display = 'none';
         elBottomBar.style.display = 'none';
@@ -171,6 +290,7 @@ const scoresRef = ref(db, "leaderboard");
     };
 
     const goToSetup = () => {
+        sfxClick();
         clearInterval(storyInterval);
         elApp.classList.remove('title-bg');
         elTitle.style.display = 'none';
@@ -323,9 +443,14 @@ const scoresRef = ref(db, "leaderboard");
         const mode = document.getElementById('mode-select').value;
         
         if (val === currentAns) {
+            sfxCorrect();
             flashScreen(true);
-            elHint.innerText = "Good burn! Orbit stabilizing."; elHint.style.color = "#4ade80";
-            elHint.style.textShadow = "0 0 10px rgba(74, 222, 128, 0.8)"; elHint.style.background = "rgba(74, 222, 128, 0.15)";
+            streak++;
+            const mult = getMultiplier();
+            elHint.innerText = mult > 1 ? `COMBO x${mult}! Boost engines firing!` : "Good burn! Orbit stabilizing.";
+            elHint.style.color = "#4ade80";
+            elHint.style.textShadow = "0 0 10px rgba(74, 222, 128, 0.8)";
+            elHint.style.background = "rgba(74, 222, 128, 0.15)";
             elHint.style.borderColor = "rgba(74, 222, 128, 0.4)";
 
             if (!earthDetached) {
@@ -353,15 +478,17 @@ const scoresRef = ref(db, "leaderboard");
                 }
             }, 2500);
 
-            grade++; 
+            grade += mult;
             if (mode === 'adaptive') {
                 adaptiveDifficulty = Math.min(4.9, adaptiveDifficulty + 1);
             }
             updateHUD(); generateProblem();
         } else {
+            sfxWrong();
             flashScreen(false);
+            streak = 0;
             totalStrikes++; 
-            elHint.innerText = "Staging error! Altitude dropping.";
+            elHint.innerText = "Staging error! Combo lost.";
             elHint.style.color = "#ef4444"; elHint.style.textShadow = "0 0 15px rgba(239, 68, 68, 0.9)"; 
             elHint.style.background = "rgba(239, 68, 68, 0.25)"; elHint.style.borderColor = "rgba(239, 68, 68, 0.6)";
             
@@ -385,15 +512,19 @@ const scoresRef = ref(db, "leaderboard");
                 triggerLockout(end, false, penaltyMode);
             } else {
                 if (mode !== 'adaptive') grade = Math.max(1, grade - 1); 
+                updateHUD();
                 generateProblem(); 
             }
         }
     };
 
     const updateHUD = () => {
+        document.getElementById('stat-rank').innerText = getRankName(grade);
         document.getElementById('stat-grade').innerText = `LVL: ${grade}`;
+        document.getElementById('stat-streak').innerText = `COMBO: x${getMultiplier()}`;
         document.getElementById('stat-wrong').innerText = `STRIKES: ${totalStrikes}/5`;
         document.getElementById('stat-timer').innerText = `T-MINUS: ${formatTime(timeLeft)}`;
+        updatePlanetAndFlames();
     };
 
     document.addEventListener("visibilitychange", () => {
@@ -402,7 +533,7 @@ const scoresRef = ref(db, "leaderboard");
             elLost.style.display = 'block';
             setTimeout(() => {
                 elLost.style.display = 'none'; elSetup.style.display = 'block';
-                grade = 1; totalStrikes = 0; timeLeft = 0; adaptiveDifficulty = 0; updateHUD();
+                grade = 1; streak = 0; totalStrikes = 0; timeLeft = 0; adaptiveDifficulty = 0; updateHUD();
             }, 2500);
         }
     });
@@ -422,8 +553,18 @@ const scoresRef = ref(db, "leaderboard");
                 elGame.style.display = 'none';
                 elEnd.style.display = 'block';
                 elRocketSide.style.display = 'none';
+
+                const prevPB = parseInt(localStorage.getItem(PB_KEY) || '0', 10);
+                const pbBanner = document.getElementById('pb-banner');
+                if (grade > prevPB) {
+                    localStorage.setItem(PB_KEY, String(grade));
+                    pbBanner.style.display = 'inline-block';
+                } else {
+                    pbBanner.style.display = 'none';
+                }
+
                 document.getElementById('final-stats').innerHTML =
-                    `Final Orbit Reached:<br>
+                    `Final Orbit Reached (${getRankName(grade)}):<br>
                     <span style="font-size: 3rem; color: #60a5fa; text-shadow: 0 0 20px #60a5fa;">
                     LEVEL ${grade}</span>`;
             }
@@ -431,6 +572,7 @@ const scoresRef = ref(db, "leaderboard");
     };
 
     const togglePause = () => {
+        sfxClick();
         const pauseBtn = document.getElementById('btn-pause');
         if (!isPaused) {
             isPaused = true;
@@ -454,6 +596,7 @@ const scoresRef = ref(db, "leaderboard");
 
             pauseBtn.innerText = 'Pause Session';
             document.getElementById('pause-resume-btn').onclick = () => {
+                sfxClick();
                 isPaused = false;
                 pauseScreen.style.display = 'none';
                 elGame.style.display = 'block';
@@ -464,10 +607,17 @@ const scoresRef = ref(db, "leaderboard");
 
     document.getElementById('btn-submit').onclick = checkAnswer;
     document.getElementById('btn-pause').onclick = togglePause;
-    elInput.onkeydown = (e) => { if (e.key === 'Enter') checkAnswer(); };
+    elInput.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+            checkAnswer();
+        } else if (e.key.length === 1) {
+            sfxClick();
+        }
+    };
 
     document.getElementById('btn-ignite').onclick = () => {
-        grade = 1; totalStrikes = 0; adaptiveDifficulty = 0;
+        sfxLaunch();
+        grade = 1; streak = 0; totalStrikes = 0; adaptiveDifficulty = 0;
         timeLeft = parseInt(document.getElementById('time-limit').value);
         elSetup.style.display = 'none';
         elLaunchOverlay.style.display = 'flex';
@@ -488,6 +638,7 @@ const scoresRef = ref(db, "leaderboard");
     };
 
     document.getElementById('btn-return-menu').onclick = () => {
+        sfxClick();
         elEnd.style.display = 'none';
         elHud.style.display = 'none';
         elApp.classList.add('title-bg');
@@ -496,9 +647,11 @@ const scoresRef = ref(db, "leaderboard");
         document.getElementById('btn-save-score').disabled = false;
         document.getElementById('score-saved-msg').innerText = '';
         document.getElementById('pilot-name').value = '';
+        document.getElementById('pb-banner').style.display = 'none';
     };
 
     document.getElementById('btn-resume').onclick = () => { 
+        sfxClick();
         document.getElementById('video-fullscreen').style.display = 'none'; 
         document.getElementById('kraken-video').src = ""; 
         elGame.style.display = 'block';
@@ -509,6 +662,7 @@ const scoresRef = ref(db, "leaderboard");
     };
 
     document.getElementById('btn-bypass').onclick = () => {
+        sfxClick();
         totalStrikes = Math.min(4, totalStrikes + 2);
         clearInterval(lockInterval);
         localStorage.removeItem('ksp_lockout_end');
