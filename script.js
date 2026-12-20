@@ -1,19 +1,20 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 import {
-    getFirestore,
-    collection,
-    addDoc,
-    getDocs,
+    getDatabase,
+    ref,
+    push,
+    get,
     query,
-    orderBy,
-    limit
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    orderByChild,
+    limitToLast
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
     apiKey: "AIzaSyAZaexgzz7QKFtFshvuwx7LzDP56HwDH80",
     authDomain: "kerbal-math-program-e4d93.firebaseapp.com",
+    databaseURL: "https://kerbal-math-program-e4d93-default-rtdb.firebaseio.com",
     projectId: "kerbal-math-program-e4d93",
     storageBucket: "kerbal-math-program-e4d93.firebasestorage.app",
     messagingSenderId: "612123038673",
@@ -24,8 +25,8 @@ const firebaseConfig = {
 // Initialize Firebase
 const fbApp = initializeApp(firebaseConfig);
 getAnalytics(fbApp);
-const db = getFirestore(fbApp);
-const scoresCol = collection(db, "leaderboard");
+const db = getDatabase(fbApp);
+const scoresRef = ref(db, "leaderboard");
 
 (function() {
     // --- CONFIG & PERSISTENCE ---
@@ -73,26 +74,29 @@ const scoresCol = collection(db, "leaderboard");
     document.getElementById('btn-close-patch').onclick = () => { elPatchModal.style.display = 'none'; };
     elPatchModal.onclick = (e) => { if (e.target === elPatchModal) elPatchModal.style.display = 'none'; };
 
-    // --- GLOBAL FIREBASE LEADERBOARD ---
+    // --- GLOBAL FIREBASE REALTIME DATABASE LEADERBOARD ---
     const renderLeaderboard = async () => {
         elLbList.innerHTML = '<div class="lb-empty">Contacting Ground Control...</div>';
         try {
-            const q = query(scoresCol, orderBy("level", "desc"), limit(10));
-            const snapshot = await getDocs(q);
+            const q = query(scoresRef, orderByChild("level"), limitToLast(10));
+            const snapshot = await get(q);
 
-            if (snapshot.empty) {
+            if (!snapshot.exists()) {
                 elLbList.innerHTML = '<div class="lb-empty">No flights logged yet. Complete a mission to claim #1!</div>';
                 return;
             }
 
+            const scores = [];
+            snapshot.forEach((child) => {
+                scores.push(child.val());
+            });
+            scores.sort((a, b) => b.level - a.level); // highest first
+
             let html = '<table class="lb-table"><tr><th>#</th><th>CALLSIGN</th><th>LVL</th><th>MODE</th></tr>';
-            let idx = 0;
-            snapshot.forEach((doc) => {
-                const entry = doc.data();
+            scores.forEach((entry, idx) => {
                 const cls = idx === 0 ? ' class="lb-rank-1"' : '';
                 const safeName = String(entry.name || 'JEB').replace(/</g, "&lt;").replace(/>/g, "&gt;");
                 html += `<tr${cls}><td>${idx + 1}</td><td>${safeName}</td><td>${entry.level}</td><td style="text-transform:uppercase;">${entry.mode}</td></tr>`;
-                idx++;
             });
             html += '</table>';
             elLbList.innerHTML = html;
@@ -124,7 +128,7 @@ const scoresCol = collection(db, "leaderboard");
         savedMsg.innerText = 'Transmitting to Ground Control...';
 
         try {
-            await addDoc(scoresCol, {
+            await push(scoresRef, {
                 name: callsign,
                 level: grade,
                 mode: mode,
@@ -133,7 +137,7 @@ const scoresCol = collection(db, "leaderboard");
             savedMsg.innerText = `Logged globally: ${callsign} — LVL ${grade}!`;
         } catch (err) {
             console.error(err);
-            savedMsg.innerText = 'Transmission failed. Check Firestore rules.';
+            savedMsg.innerText = 'Transmission failed. Check Database URL/rules.';
             saveBtn.disabled = false;
         }
     };
