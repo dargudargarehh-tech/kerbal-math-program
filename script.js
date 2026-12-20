@@ -1,3 +1,32 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    getDocs,
+    query,
+    orderBy,
+    limit
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+    apiKey: "AIzaSyAZaexgzz7QKFtFshvuwx7LzDP56HwDH80",
+    authDomain: "kerbal-math-program-e4d93.firebaseapp.com",
+    projectId: "kerbal-math-program-e4d93",
+    storageBucket: "kerbal-math-program-e4d93.firebasestorage.app",
+    messagingSenderId: "612123038673",
+    appId: "1:612123038673:web:4f882ac744507d4e9586f0",
+    measurementId: "G-EL3ZJ7BJT0"
+};
+
+// Initialize Firebase
+const fbApp = initializeApp(firebaseConfig);
+getAnalytics(fbApp);
+const db = getFirestore(fbApp);
+const scoresCol = collection(db, "leaderboard");
+
 (function() {
     // --- CONFIG & PERSISTENCE ---
     const LOCK_DURATION = 5 * 60 * 1000; // 5 Minutes
@@ -20,8 +49,10 @@
     const elApp = document.getElementById('jeb-mission-control');
     const elHud = document.querySelector('.hud');
     const elTitle = document.getElementById('scr-title');
-    const elPatchBtn = document.getElementById('btn-patch-notes');
+    const elBottomBar = document.getElementById('title-bottom-bar');
     const elPatchModal = document.getElementById('patch-notes-modal');
+    const elLbModal = document.getElementById('leaderboard-modal');
+    const elLbList = document.getElementById('leaderboard-list');
     const elStory = document.getElementById('scr-story');
     const elStoryText = document.getElementById('story-text');
     const elGame = document.getElementById('scr-game');
@@ -38,9 +69,74 @@
     const elSideRocket = document.getElementById('side-rocket');
 
     // Patch Notes Controls
-    elPatchBtn.onclick = () => { elPatchModal.style.display = 'flex'; };
+    document.getElementById('btn-patch-notes').onclick = () => { elPatchModal.style.display = 'flex'; };
     document.getElementById('btn-close-patch').onclick = () => { elPatchModal.style.display = 'none'; };
     elPatchModal.onclick = (e) => { if (e.target === elPatchModal) elPatchModal.style.display = 'none'; };
+
+    // --- GLOBAL FIREBASE LEADERBOARD ---
+    const renderLeaderboard = async () => {
+        elLbList.innerHTML = '<div class="lb-empty">Contacting Ground Control...</div>';
+        try {
+            const q = query(scoresCol, orderBy("level", "desc"), limit(10));
+            const snapshot = await getDocs(q);
+
+            if (snapshot.empty) {
+                elLbList.innerHTML = '<div class="lb-empty">No flights logged yet. Complete a mission to claim #1!</div>';
+                return;
+            }
+
+            let html = '<table class="lb-table"><tr><th>#</th><th>CALLSIGN</th><th>LVL</th><th>MODE</th></tr>';
+            let idx = 0;
+            snapshot.forEach((doc) => {
+                const entry = doc.data();
+                const cls = idx === 0 ? ' class="lb-rank-1"' : '';
+                const safeName = String(entry.name || 'JEB').replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                html += `<tr${cls}><td>${idx + 1}</td><td>${safeName}</td><td>${entry.level}</td><td style="text-transform:uppercase;">${entry.mode}</td></tr>`;
+                idx++;
+            });
+            html += '</table>';
+            elLbList.innerHTML = html;
+        } catch (err) {
+            console.error(err);
+            elLbList.innerHTML = '<div class="lb-empty" style="color:#ef4444;">Signal lost! Could not load leaderboard.</div>';
+        }
+    };
+
+    document.getElementById('btn-leaderboard').onclick = () => {
+        renderLeaderboard();
+        elLbModal.style.display = 'flex';
+    };
+    document.getElementById('btn-close-lb').onclick = () => { elLbModal.style.display = 'none'; };
+    elLbModal.onclick = (e) => { if (e.target === elLbModal) elLbModal.style.display = 'none'; };
+
+    // Hide Reset button so players can't wipe the global leaderboard
+    const clearBtn = document.getElementById('btn-clear-lb');
+    if (clearBtn) clearBtn.style.display = 'none';
+
+    document.getElementById('btn-save-score').onclick = async () => {
+        const nameInput = document.getElementById('pilot-name');
+        const savedMsg = document.getElementById('score-saved-msg');
+        const saveBtn = document.getElementById('btn-save-score');
+        const callsign = (nameInput.value.trim() || 'JEB').toUpperCase().slice(0, 12);
+        const mode = document.getElementById('mode-select').value;
+
+        saveBtn.disabled = true;
+        savedMsg.innerText = 'Transmitting to Ground Control...';
+
+        try {
+            await addDoc(scoresCol, {
+                name: callsign,
+                level: grade,
+                mode: mode,
+                createdAt: Date.now()
+            });
+            savedMsg.innerText = `Logged globally: ${callsign} — LVL ${grade}!`;
+        } catch (err) {
+            console.error(err);
+            savedMsg.innerText = 'Transmission failed. Check Firestore rules.';
+            saveBtn.disabled = false;
+        }
+    };
 
     // Story Typewriter
     const fullStory = 
@@ -54,8 +150,9 @@
     const startStory = () => {
         elApp.classList.remove('title-bg');
         elTitle.style.display = 'none';
-        elPatchBtn.style.display = 'none';
+        elBottomBar.style.display = 'none';
         elPatchModal.style.display = 'none';
+        elLbModal.style.display = 'none';
         elStory.style.display = 'block';
         elStoryText.innerText = '';
         let i = 0;
@@ -73,8 +170,9 @@
         clearInterval(storyInterval);
         elApp.classList.remove('title-bg');
         elTitle.style.display = 'none';
-        elPatchBtn.style.display = 'none';
+        elBottomBar.style.display = 'none';
         elPatchModal.style.display = 'none';
+        elLbModal.style.display = 'none';
         elStory.style.display = 'none';
         elSetup.style.display = 'block';
         elHud.style.display = 'flex';
@@ -390,7 +488,10 @@
         elHud.style.display = 'none';
         elApp.classList.add('title-bg');
         elTitle.style.display = 'block';
-        elPatchBtn.style.display = 'block';
+        elBottomBar.style.display = 'flex';
+        document.getElementById('btn-save-score').disabled = false;
+        document.getElementById('score-saved-msg').innerText = '';
+        document.getElementById('pilot-name').value = '';
     };
 
     document.getElementById('btn-resume').onclick = () => { 
