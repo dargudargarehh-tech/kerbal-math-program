@@ -68,7 +68,12 @@ const scoresRef = ref(db, "leaderboard");
         playTone(440, 0.1, 'sine', 0.14);
         setTimeout(() => playTone(880, 0.2, 'sine', 0.14), 80);
     };
-
+    const sfxKeysAlarm = () => {
+      if (isMuted) return;
+      playTone(110, 0.35, 'sawtooth', 0.16);
+      setTimeout(() => playTone(92, 0.35, 'sawtooth', 0.16), 180);
+      setTimeout(() => playTone(75, 0.55, 'sawtooth', 0.18), 360);
+  };
     // --- CONFIG & PERSISTENCE ---
     const LOCK_DURATION = 5 * 60 * 1000; // 5 Minutes
     const PB_KEY = 'ksp_personal_best';
@@ -474,6 +479,7 @@ const scoresRef = ref(db, "leaderboard");
         const h1 = overlay.querySelector('h1');
         const p = overlay.querySelector('p');
         overlay.style.display = 'flex';
+        sfxKeysAlarm();
         if (lockoutMode === 'basic') {
             vidWrapper.style.display = 'none'; ttContainer.style.display = 'block';
             h1.innerText = "STUDY TIME"; p.innerText = "Catastrophic Math Failure. You must study the Table and go back to preschool.";
@@ -830,4 +836,40 @@ const scoresRef = ref(db, "leaderboard");
         generateProblem();
         startMissionTimer();
     };
+
+    // --- JUPITER 2011 / KEYS SECRET CODE EASTER EGG ---
+  const elKeysOverlay = document.getElementById('keys-overlay');
+  let keyBuffer = '';
+
+  const triggerKeysEasterEgg = () => {
+      sfxKeysAlarm();
+      elApp.classList.remove('anim-shake');
+      void elApp.offsetWidth;
+      elApp.classList.add('anim-shake');
+
+      if (elPlanetBadge) elPlanetBadge.innerText = 'JUPITER (2011)';
+      const rankEl = document.getElementById('stat-rank');
+      if (rankEl) rankEl.innerText = 'O. ALGO SURVIVOR';
+
+      elKeysOverlay.style.display = 'flex';
+  };
+
+  document.addEventListener('keydown', (e) => {
+      if (e.key.length !== 1) return;
+      keyBuffer = (keyBuffer + e.key.toUpperCase()).slice(-8);
+      if (
+          keyBuffer.endsWith('KEYS') ||
+          keyBuffer.endsWith('KEIS') ||
+          keyBuffer.endsWith('OALGO')
+      ) {
+          keyBuffer = '';
+          triggerKeysEasterEgg();
+      }
+  });
+
+  document.getElementById('btn-close-keys').onclick = () => {
+      sfxClick();
+      elKeysOverlay.style.display = 'none';
+      elApp.classList.remove('anim-shake');
+  };
 })();
