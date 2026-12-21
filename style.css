@@ -565,3 +565,116 @@ button:disabled { background: #334155; color: #94a3b8; border: 2px solid #1e293b
     #mobile-keypad { display: grid; }
     .game-actions button { padding: 10px 20px; font-size: 1.15rem; }
 }
+
+/* --- JUPITER 2011 INCIDENT / KEYS EASTER EGG --- */
+#keys-overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle, rgba(40, 0, 0, 0.96) 0%, #000 100%);
+    z-index: 100030;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ef4444;
+    padding: 20px;
+}
+#keys-overlay h1 {
+    font-size: 3.5rem;
+    letter-spacing: 6px;
+    margin: 0 0 10px 0;
+    text-shadow: 0 0 25px #ef4444, 0 0 60px #7f1d1d;
+    animation: flashText 0.4s infinite alternate;
+}
+.keys-blackbox {
+    background: rgba(15, 0, 0, 0.9);
+    border: 2px solid #ef4444;
+    border-radius: 10px;
+    padding: 22px 28px;
+    max-width: 620px;
+    color: #fca5a5;
+    font-size: 1.2rem;
+    line-height: 1.6;
+    text-align: left;
+    box-shadow: 0 0 40px rgba(239, 68, 68, 0.45);
+    margin: 18px 0;
+}
+
+/* --- KEIS CHASING JEB (LOCKOUT SCREEN) --- */
+#keis-chase-stage {
+    position: relative;
+    width: 90vw;
+    max-width: 800px;
+    height: 110px;
+    margin: 0 auto 18px auto;
+    border: 2px solid #ef4444;
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(40, 0, 0, 0.9), rgba(15, 0, 0, 0.95));
+    overflow: hidden;
+    box-shadow: 0 0 25px rgba(239, 68, 68, 0.45);
+}
+
+.jeb-runner {
+    position: absolute;
+    bottom: 8px;
+    width: 72px;
+    height: auto;
+    filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.9));
+    animation: jebFlee 3.2s linear infinite, jebBob 0.28s ease-in-out infinite alternate;
+}
+
+.keis-swarm {
+    position: absolute;
+    bottom: 22px;
+    display: flex;
+    gap: 10px;
+    animation: keisChase 3.2s linear infinite;
+}
+
+.kei {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #000;
+    border: 2px solid #ef4444;
+    color: #ef4444;
+    font-size: 0.9rem;
+    font-weight: bold;
+    letter-spacing: 2px;
+    box-shadow: 0 0 14px #ef4444;
+    animation: keiJitter 0.16s infinite alternate;
+}
+.kei:nth-child(even) {
+    transform: translateY(-14px);
+    animation-delay: 0.08s;
+}
+
+.chase-caption {
+    position: absolute;
+    top: 6px;
+    left: 12px;
+    color: #fca5a5;
+    font-size: 0.9rem;
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px #ef4444;
+}
+
+@keyframes jebFlee {
+    0%   { left: -12%; }
+    100% { left: 108%; }
+}
+@keyframes keisChase {
+    0%   { left: -42%; }
+    100% { left: 78%; }
+}
+@keyframes jebBob {
+    from { transform: translateY(0) rotate(-6deg); }
+    to   { transform: translateY(-10px) rotate(6deg); }
+}
+@keyframes keiJitter {
+    from { transform: scale(1) rotate(-4deg); }
+    to   { transform: scale(1.12) rotate(4deg); }
+}
