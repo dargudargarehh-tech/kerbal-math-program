@@ -69,11 +69,58 @@ const scoresRef = ref(db, "leaderboard");
         setTimeout(() => playTone(880, 0.2, 'sine', 0.14), 80);
     };
     const sfxKeysAlarm = () => {
-      if (isMuted) return;
-      playTone(110, 0.35, 'sawtooth', 0.16);
-      setTimeout(() => playTone(92, 0.35, 'sawtooth', 0.16), 180);
-      setTimeout(() => playTone(75, 0.55, 'sawtooth', 0.18), 360);
-  };
+        if (isMuted) return;
+        const now = audioCtx.currentTime;
+
+        // Low, brooding PS1-style sub drone (detuned chord)
+        const droneFreqs = [65.41, 69.30, 98.00]; // C2, C#2 (dissonant tension), G2
+        droneFreqs.forEach((freq) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 3.2);
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(420, now);
+            filter.frequency.exponentialRampToValueAtTime(140, now + 3.2);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.09, now + 0.35);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 3.3);
+        });
+
+        // Eerie high glass/bell "Fearful Harmony" overtones
+        const bellNotes = [
+            { f: 523.25, t: 0.0 },  // C5
+            { f: 493.88, t: 0.35 }, // B4
+            { f: 392.00, t: 0.75 }, // G4
+            { f: 369.99, t: 1.15 }  // F#4 (tritone)
+        ];
+        bellNotes.forEach(({ f, t }) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now + t);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.985, now + t + 1.4);
+
+            gain.gain.setValueAtTime(0.001, now + t);
+            gain.gain.linearRampToValueAtTime(0.11, now + t + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + t + 1.4);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + t);
+            osc.stop(now + t + 1.5);
+        });
+    };
     // --- CONFIG & PERSISTENCE ---
     const LOCK_DURATION = 5 * 60 * 1000; // 5 Minutes
     const PB_KEY = 'ksp_personal_best';
