@@ -223,6 +223,18 @@
             <p style="color: #f87171; font-size: 1.8rem; margin-bottom: 20px; font-weight: bold;">Catastrophic Hull Failure. You hit 5 strikes.</p>
             <h2 id="lockout-timer" style="color: #fff; font-size: 4rem; margin-bottom: 40px; font-weight: bold; background: rgba(0,0,0,0.5); padding: 10px 30px; border-radius: 8px;">--:--:--</h2>
             
+            <!-- KEIS CHASING JEB ANIMATION (5-STRIKE LOCKOUT) -->
+            <div id="keis-chase-stage">
+                <div class="keis-swarm" aria-hidden="true">
+                    <span class="kei">KEI</span>
+                    <span class="kei">KEI</span>
+                    <span class="kei">KEI</span>
+                    <span class="kei">KEI</span>
+                </div>
+                <img src="https://i.postimg.cc/fWGMtCbJ/Gemini-Generated-Image-u6cq4lu6cq4lu6cq.png" class="jeb-runner" alt="Jebediah Kerman running">
+                <div class="chase-caption">O. ALGO: "RUN, JEB!! THE KEIS GOT OUT!!"</div>
+            </div>
+            
             <div id="video-container-wrapper" style="position: relative; width: 800px; max-width: 90vw; height: 450px; border: 6px solid #ef4444; border-radius: 8px; box-shadow: 0 0 80px rgba(239, 68, 68, 0.6); overflow: hidden;">
                 <iframe id="kraken-video" width="100%" height="100%" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                 <div id="audio-unlocker" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); color:#ef4444; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:2rem; font-weight:bold; text-shadow: 0 0 10px #ef4444;">
@@ -235,6 +247,22 @@
             <button id="btn-resume" class="btn-action" style="margin-top: 40px;" disabled>Awaiting Ground Control...</button>
             <button id="btn-bypass" class="btn-launch" style="margin-top: 15px; background: #ef4444; border-color:#7f1d1d;">
                 EMERGENCY ABORT (STRIKE PENALTY)
+            </button>
+        </div>
+    <!-- JUPITER 2011 / KEYS EASTER EGG OVERLAY -->
+        <div id="keys-overlay">
+            <div class="story-badge" style="color:#ef4444; border-color:#ef4444; background:rgba(239,68,68,0.12);">
+                BLACK BOX RECOVERY // JULY 23, 2011
+            </div>
+            <h1>KEYS! KEYS! KEYS!</h1>
+            <div class="keys-blackbox">
+                &gt; [COMMS — JUPITER ORBIT]<br>
+                &gt; "We lost main power. Something is outside the hatch..."<br>
+                &gt; "Mateo O Algo keeps screaming: <b>KEIS! KEIS! KEIS!</b>"<br>
+                &gt; STATUS: <span style="color:#ef4444; font-weight:bold;">HOSTILE SWARM DETECTED</span>
+            </div>
+            <button id="btn-close-keys" class="btn-launch" style="background:#ef4444; border-color:#7f1d1d;">
+                RETURN TO MISSION CONTROL
             </button>
         </div>
     </div>
